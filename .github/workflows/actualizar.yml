@@ -65,4 +65,14 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: docs
+
+  # deploy-pages en job aparte: si corre en el mismo job que el upload,
+  # a veces la API de artefactos todavia no indexo el archivo recien subido
+  # y falla con "No artifacts named github-pages" (race intermitente).
+  deploy:
+    needs: actualizar
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+    steps:
       - uses: actions/deploy-pages@v4
