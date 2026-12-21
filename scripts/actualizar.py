@@ -5,7 +5,7 @@ Uso:
   python scripts/actualizar.py              # consulta precios + regenera el mapa
   python scripts/actualizar.py --solo-build # solo regenera docs/data.json con los precios actuales
 
-Variable opcional: YPF_WORKERS (consultas en paralelo, default 10).
+Variable opcional: YPF_WORKERS (consultas en paralelo, default 3, reducido para evitar bloqueo).
 """
 import argparse, hashlib, json, os, random, statistics, sys, time, unicodedata
 from concurrent.futures import ThreadPoolExecutor
@@ -43,7 +43,7 @@ def hash_apies(apies):
 def consultar(sess, est):
     """Consulta una estación en la API de transparencia fiscal de YPF. Devuelve dict o None."""
     h = est.get("hash") or hash_apies(est["apies"])
-    time.sleep(random.uniform(0.03, 0.08))
+    time.sleep(random.uniform(0.5, 1.0))  # Aumentado de 0.03-0.08s para evitar bloqueo de YPF
     for intento in range(3):
         try:
             r = sess.get(API, params={"apies": h}, timeout=15)
@@ -62,7 +62,7 @@ def actualizar_precios(data):
     sess = requests.Session()
     sess.headers.update(HEADERS)
     sess.mount("https://", requests.adapters.HTTPAdapter(pool_maxsize=32))
-    with ThreadPoolExecutor(int(os.environ.get("YPF_WORKERS", 10))) as ex:
+    with ThreadPoolExecutor(int(os.environ.get("YPF_WORKERS", 3))) as ex:
         res = list(ex.map(lambda e: consultar(sess, e), data))
     fallas = sum(r is None for r in res)
     print(f"Consultadas {len(data)} estaciones, {fallas} con error")
