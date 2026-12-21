@@ -26,12 +26,12 @@ ROOT = Path(__file__).resolve().parent.parent
 DB = ROOT / "data" / "estaciones.json"
 OUT = ROOT / "docs" / "volumen.json"
 
-DATASET = "708f9ab4-829b-4f02-b507-f303c5bc4800"
-API = f"http://datos.energia.gob.ar/api/3/action/package_show?id={DATASET}"
-RES_PRECIOS = "3cbdd364-a12c-46b7-b791-dd8e8bcfb32d"    # precios-eess-2025-.csv (mensual, acumulativo)
-RES_REGISTRO = "57d8be8f-520e-4ac3-a59b-8458623e8385"   # eess-y-operadores-res-1104-.csv (coordenadas)
-URL_PRECIOS = f"http://datos.energia.gob.ar/dataset/{DATASET}/resource/{RES_PRECIOS}/download/precios-eess-2025-.csv"
-URL_REGISTRO = f"http://datos.energia.gob.ar/dataset/{DATASET}/resource/{RES_REGISTRO}/download/eess-y-operadores-res-1104-.csv"
+DATASET = "64e4aff8-2dba-454d-82c0-becaeae45a2d"       # Precios y volúmenes EESS - Resolución 1104/04
+API = f"https://datos.energia.gob.ar/api/3/action/package_show?id={DATASET}"
+RES_PRECIOS = "8bce8a6b-ace4-47cc-955e-4e8d449da229"    # Precios EESS 2025 (mensual, acumulativo)
+RES_REGISTRO = "2b0268b2-d5b5-4744-9d5a-4cbcbd59edc2"   # EESS Y Operadores (Res 1104) (coordenadas)
+URL_PRECIOS = f"https://datos.energia.gob.ar/dataset/{DATASET}/resource/{RES_PRECIOS}/download/precios_eess_2025.csv"
+URL_REGISTRO = f"https://datos.energia.gob.ar/dataset/{DATASET}/resource/{RES_REGISTRO}/download/eess_y_operadores_res_1104.csv"
 
 # Producto del dataset -> clave del repo. El GNC queda afuera a pedido (el repo no releva su precio).
 MAP = {"Nafta (súper) entre 92 y 95 Ron": "NS", "Nafta (premium) de más de 95 Ron": "IN",
@@ -77,8 +77,15 @@ def recurso_info():
                 raise
             time.sleep(10)
     res = r.json()["result"]["resources"]
-    pre = next((x for x in res if x.get("id") == RES_PRECIOS), {})
-    reg = next((x for x in res if x.get("id") == RES_REGISTRO), {})
+    # El dataset cambió de id y de nombres de recursos (2026-11): se elige por nombre.
+    # Precios: "Precios EESS AAAA", el año más nuevo (acumulativo). Registro: "EESS Y Operadores".
+    anuales = [x for x in res if re.match(r"\s*precios eess\s+\d{4}\s*$", x.get("name") or "", re.I)]
+    pre = max(anuales, key=lambda x: int(re.search(r"(\d{4})", x["name"]).group(1))) if anuales else {}
+    if not pre.get("url"):
+        pre = next((x for x in res if x.get("id") == RES_PRECIOS), {})
+    reg = next((x for x in res if "operadores" in (x.get("name") or "").lower()), {})
+    if not reg.get("url"):
+        reg = next((x for x in res if x.get("id") == RES_REGISTRO), {})
     return {"precios": pre.get("url") or URL_PRECIOS, "registro": reg.get("url") or URL_REGISTRO,
             "mod": pre.get("last_modified")}
 
